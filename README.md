@@ -85,3 +85,4 @@ A next step would therefore be to test concurrent ticket purchases and investiga
 [Lecture 6 evidence](lectures/lecture-6/docs/evidence.md)
 [Lecture 7 design](lectures/lecture-7/docs/design.md) and [evidence](lectures/lecture-7/docs/evidence/lecture07/README.md) 
 [Lecture 8 evidence](lectures/lecture-8/docs/evidence.md) 
+[Lecture 9 evidence](lectures/lecture-9/docs/evidence.md)
