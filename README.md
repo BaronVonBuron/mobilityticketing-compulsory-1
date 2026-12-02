@@ -78,3 +78,8 @@ Our database constraints enforce many important invariants, but they do not guar
 For example, the database can enforce that reserved_seats does not exceed a trip's capacity, but this alone does not define how simultaneous attempts to reserve the remaining seats should be coordinated.
 
 A next step would therefore be to test concurrent ticket purchases and investigate which transaction isolation or locking strategy should be used to protect the remaining capacity.
+
+
+# Compulsory 2 - review guide
+[Lecture 5 evidence](lectures/lecture-5/docs/evidence.md)
+[Lecture 6 evidence](lectures/lecture-6/docs/evidence.md)

@@ -1,0 +1,87 @@
+using System.Text.Json;
+using StackExchange.Redis;
+
+var source = new MongoJourneySearch();
+
+var morning = new SearchRequest(
+    "CPH", "STOP-NORREPORT", "STOP-AIRPORT",
+    DateTimeOffset.Parse("2026-10-02T06:00:00Z"),
+    DateTimeOffset.Parse("2026-10-02T07:00:00Z"));
+
+var evening = morning with
+{
+    Start = DateTimeOffset.Parse("2026-10-02T18:00:00Z"),
+    End = DateTimeOffset.Parse("2026-10-02T19:00:00Z")
+};
+
+using var redis = await ConnectionMultiplexer.ConnectAsync(
+    "127.0.0.1:6379");
+
+var cache = redis.GetDatabase();
+var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+var incompleteKey = "search:LAB06:CPH:STOP-NORREPORT:STOP-AIRPORT";
+
+var morningResult = await source.Fetch(morning);
+var morningJson = JsonSerializer.Serialize(morningResult, jsonOptions);
+
+await cache.StringSetAsync(
+    incompleteKey, morningJson, TimeSpan.FromMinutes(5));
+
+var eveningResult = await source.Fetch(evening);
+var cachedResult = await cache.StringGetAsync(incompleteKey);
+
+Console.WriteLine($"Cache key: {incompleteKey}");
+Console.WriteLine($"Morning result: {morningJson}");
+Console.WriteLine($"Evening result: {JsonSerializer.Serialize(eveningResult, jsonOptions)}");
+Console.WriteLine($"Cached result: {cachedResult}");
+Console.WriteLine($"MongoDB calls: {source.Calls}");
+
+Console.WriteLine("\n--- Cache key tests ---");
+
+void Check(string name, bool passed)
+{
+    Console.WriteLine($"{name}: {(passed ? "PASS" : "FAIL")}");
+}
+
+var morningKey = CacheKey.Build(morning);
+var eveningKey = CacheKey.Build(evening);
+
+Console.WriteLine($"Morning key: {morningKey}");
+Console.WriteLine($"Evening key: {eveningKey}");
+
+Check("Different time windows",
+    morningKey != eveningKey);
+
+var reversed = morning with
+{
+    FromStopId = morning.ToStopId,
+    ToStopId = morning.FromStopId
+};
+
+Check("Reversed stop IDs",
+    morningKey != CacheKey.Build(reversed));
+
+var differentOffset = morning with
+{
+    Start = DateTimeOffset.Parse("2026-10-02T08:00:00+02:00"),
+    End = DateTimeOffset.Parse("2026-10-02T09:00:00+02:00")
+};
+
+Check("Equivalent UTC instants",
+    morningKey == CacheKey.Build(differentOffset));
+
+var pairA = morning with
+{
+    FromStopId = "A:B",
+    ToStopId = "C"
+};
+
+var pairB = morning with
+{
+    FromStopId = "A",
+    ToStopId = "B:C"
+};
+
+Check("Escaped separators",
+    CacheKey.Build(pairA) != CacheKey.Build(pairB));
