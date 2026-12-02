@@ -83,3 +83,4 @@ A next step would therefore be to test concurrent ticket purchases and investiga
 # Compulsory 2 - review guide
 [Lecture 5 evidence](lectures/lecture-5/docs/evidence.md)
 [Lecture 6 evidence](lectures/lecture-6/docs/evidence.md)
+[Lecture 7 design](lectures/lecture-7/docs/design.md) and [evidence](lectures/lecture-7/docs/evidence/lecture07/README.md) 
