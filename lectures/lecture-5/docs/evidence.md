@@ -181,3 +181,85 @@ The existing model uses serviceDate as a natural boundary, grouping departures b
 We would retain this boundary and consider splitting documents into smaller time intervals if the number of daily departures becomes too large.
 
 The experiment measures storage growth only. It does not measure query performance or update latency.
+
+## 6. Alternative document model
+
+Implemented in `alternative.js` and `alternative_search.js`.
+
+The alternative model stores one dated trip and stop pair per document in the `journey_search_by_trip` collection.
+
+Each document has a deterministic ID based on city, route, origin, destination, service date and trip ID.
+
+### 6.1 Document creation
+
+| Measurement | Result |
+|---|---:|
+| Original journey documents | 6 |
+| Alternative documents | 10 |
+| Copies of LAB05-T-OK | 2 |
+
+The same trip still appears in multiple documents because it can be searched using different stop pairs.
+
+### 6.2 Journey search
+
+The alternative search uses `find()` with filtering, field projection and sorting instead of an aggregation pipeline with `$unwind`.
+
+The search returns the same fields as the original implementation.
+
+| Test | Result |
+|---|---|
+| Normal search | PASS |
+| Exclusive end | PASS |
+| Inclusive start | PASS |
+| Reverse direction | PASS |
+| Different service date | PASS |
+| Unknown destination | PASS |
+| Invalid time interval | PASS |
+| Empty origin | PASS |
+
+The tests verify returned trip IDs and input validation rather than comparing every returned field.
+
+### 6.3 Trip cancellation
+
+LAB05-T-OK was cancelled using `updateMany()`.
+
+| Measurement | Result |
+|---|---:|
+| Matched documents | 2 |
+| Modified documents | 2 |
+| Cancelled trip excluded - Airport | PASS |
+| Cancelled trip excluded - Central | PASS |
+
+Unlike the embedded model, the alternative model does not require array filters when updating a departure.
+
+However, both copies of the trip still need to be updated to maintain consistency.
+
+## 7. Model comparison and design decision
+
+| Aspect | Embedded model | Alternative model |
+|---|---|---|
+| Search | Aggregation pipeline with unwind | Simple find query |
+| Document structure | Multiple departures per document | One departure per document |
+| Data duplication | Trip data across stop pairs | Trip data across stop pairs and repeated journey metadata |
+| Trip updates | Requires array filters | Direct field updates |
+| Consistency | Multiple copies must be updated | Multiple copies must be updated |
+| Document growth | Departure arrays increase in size | Individual documents remain relatively small |
+| Document count | Fewer documents | More documents |
+
+### Selected model
+
+We have chosen to continue with the alternative model, `journey_search_by_trip`.
+
+The main reasons are simpler search queries, simpler updates and more predictable individual document sizes.
+
+The alternative model is well suited to our journey search use case because searches operate on individual departures within a specified time interval.
+
+The disadvantage is that it creates more documents and repeats journey metadata. It also does not eliminate the consistency challenges associated with duplicated trip information.
+
+### Limitations and next steps
+
+The experiments were performed using a small fixture dataset. We have verified search behaviour and update correctness, but have not benchmarked query performance or total storage consumption between the two models.
+
+A useful next step would be to evaluate indexing and query performance using a larger, more realistic dataset.
+
+PostgreSQL remains the source of truth, while MongoDB acts as a dedicated journey search read model.
