@@ -86,3 +86,27 @@ A next step would therefore be to test concurrent ticket purchases and investiga
 [Lecture 7 design](lectures/lecture-7/docs/design.md) and [evidence](lectures/lecture-7/docs/evidence/lecture07/README.md) 
 [Lecture 8 evidence](lectures/lecture-8/docs/evidence.md) 
 [Lecture 9 evidence](lectures/lecture-9/docs/evidence.md)
+
+## Discussing decisions
+### Decision 1 - partial composite index for departure searches
+Choice: Rewrite the departure-search query to use a half-open timestamp range and introduce a partial composite index on route ID, departure timestamp and trip ID for scheduled trips.
+
+Alternative: Use a single-column index on route ID or retain the original sequential scan.
+
+Why it fits MobilityTicketing: Departure searches frequently retrieve scheduled trips for a specific route and time window, ordered by departure time. The composite index supports filtering and ordering while allowing PostgreSQL to stop after retrieving the requested number of departures.
+
+### Decision 2 - conditional updates for booking transactions
+Choice: Use a conditional update to reserve seats atomically, combined with transaction-level advisory locking for repeated-request handling.
+
+Alternative: Explicitly lock the trip row using SELECT ... FOR UPDATE before checking availability and updating the counter.
+
+Why it fits MobilityTicketing: Multiple passengers may attempt to book the same trip concurrently. The conditional update expresses the capacity requirement directly in the database operation and prevents bookings based on stale availability information.
+The advisory lock additionally ensures that concurrent requests sharing the same request ID are processed sequentially.
+
+## Limitation and next step
+The booking concurrency experiments were conducted using a small database fixture and two concurrent database sessions.
+
+Although the experiments demonstrate correctness under the tested conditions, they do not establish how the implementation performs under heavy concurrent booking traffic.
+
+The next investigation would be a load test with an increasing number of concurrent booking requests targeting the same trip.
+This would help determine whether additional retry policies or performance improvements are necessary while ensuring that the booking invariant remains protected.
